@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulasi 3D Aliran Fluida Pipa | Kelompok Pipa 1 - Teknik Mesin UNSRI</title>
+    <!-- Tailwind CSS untuk antarmuka pengguna responsif dan modern -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter & JetBrains Mono untuk angka teknis -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <!-- Three.js r128 dan OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b1120;
+            color: #e2e8f0;
+            overflow-x: hidden;
+        }
+        .font-mono-tech {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Custom Range Slider Styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 6px;
+            background: #1e293b;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #38bdf8;
+            cursor: pointer;
+            border: 2px solid #0f172a;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            background: #7dd3fc;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+        #canvas-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            min-height: 380px;
+            background: radial-gradient(circle at center, #13203b 0%, #090e1a 100%);
+        }
+        #three-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        /* Floating 3D HTML Labels */
+        .label-3d {
+            position: absolute;
+            pointer-events: none;
+            transform: translate(-50%, -50%);
+            transition: opacity 0.2s ease;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header / Top Bar -->
+    <header class="bg-slate-900/90 border-b border-slate-800 px-4 py-3 sticky top-0 z-30 backdrop-blur-md">
+        <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <!-- Ikon Pipa Teknis SVG -->
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-blue-700 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 8h6l4 2h8M3 16h6l4-2h8M9 8v8M13 10v4" />
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="text-sm sm:text-base md:text-lg font-bold text-white tracking-tight">
+                            Simulasi 3D Aliran Fluida pada Pipa (Kontinuitas & Bernoulli)
+                        </h1>
+                        <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                            Project 4 • Fisika Dasar 1
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400">
+                        Kelompok Pipa 1 • S1 Teknik Mesin Kelas A Indralaya — Universitas Sriwijaya
+                    </p>
+                </div>
+            </div>
+
+            <!-- Quick Preset & Action Buttons -->
+            <div class="flex items-center gap-2 flex-wrap">
+                <button id="btn-preset-default" class="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 active:scale-95 text-white text-xs font-semibold transition shadow-md shadow-sky-600/20 flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    Data Laporan (Default)
+                </button>
+                <button id="btn-toggle-flow" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition flex items-center gap-1.5">
+                    <span id="flow-status-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span id="flow-btn-text">Pause Aliran</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Layout Grid -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+        <!-- Kolom Kiri & Tengah: Viewport 3D Interaktif + Grafik (8 Kolom di Desktop) -->
+        <div class="lg:col-span-8 flex flex-col gap-4">
+
+            <!-- 3D Viewport Card -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl flex flex-col">
+                <!-- Toolbar Kamera 3D -->
+                <div class="bg-slate-900/95 border-b border-slate-800 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 text-xs text-slate-400">
+                        <span class="inline-block w-2 h-2 rounded-full bg-sky-400"></span>
+                        <span>Geser: Putar 3D • Cubit/Scroll: Zoom • Klik Kanan/2 Jari: Geser Posisi</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button id="cam-iso" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-sky-300 border border-slate-700 transition">
+                            Isometrik 3D
+                        </button>
+                        <button id="cam-side" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 border border-slate-700 transition">
+                            Tampak Samping (2D)
+                        </button>
+                        <button id="cam-top" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 border border-slate-700 transition">
+                            Tampak Atas
+                        </button>
+                        <button id="cam-autorotate" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 border border-slate-700 transition">
+                            Putar Otomatis: Off
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Area Render Three.js -->
+                <div id="canvas-wrapper" class="h-[380px] sm:h-[460px] lg:h-[500px]">
+                    <canvas id="three-canvas"></canvas>
+
+                    <!-- Floating HTML Labels (Diposisikan dinamis via proyeksi 3D ke 2D) -->
+                    <div id="label-pipe1" class="label-3d bg-slate-950/85 border border-sky-500/40 px-2.5 py-1.5 rounded-lg shadow-lg backdrop-blur-sm text-center">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-sky-400">Pipa 1 (Masuk)</div>
+                        <div id="hud-p1-val" class="text-xs font-mono-tech font-bold text-white">d₁=10cm | v₁=2.0m/s</div>
+                        <div id="hud-press1-val" class="text-[11px] font-mono-tech text-emerald-400">P₁ = 150.0 kPa</div>
+                    </div>
+
+                    <div id="label-reducer" class="label-3d bg-slate-950/80 border border-slate-700 px-2 py-1 rounded-md text-center">
+                        <div class="text-[10px] font-semibold text-amber-300">Conical Reducer</div>
+                        <div class="text-[9px] text-slate-400">Δz = 0 m (Horizontal)</div>
+                    </div>
+
+                    <div id="label-pipe2" class="label-3d bg-slate-950/85 border border-amber-500/40 px-2.5 py-1.5 rounded-lg shadow-lg backdrop-blur-sm text-center">
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-amber-400">Pipa 2 (Keluar)</div>
+                        <div id="hud-p2-val" class="text-xs font-mono-tech font-bold text-white">d₂=5cm | v₂=8.0m/s</div>
+                        <div id="hud-press2-val" class="text-[11px] font-mono-tech text-sky-300">P₂ = 120.0 kPa</div>
+                    </div>
+
+                    <!-- Legenda Visual Kanan Bawah -->
+                    <div class="absolute bottom-3 left-3 right-3 sm:right-auto bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2 text-[11px] backdrop-blur-md flex flex-wrap items-center gap-3">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span>
+                            <span class="text-slate-300">Partikel Air (ρ = 1.000 kg/m³)</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-sm bg-cyan-400/70 border border-cyan-300 inline-block"></span>
+                            <span class="text-slate-300">Kolom Piezometer (Tinggi Tekan P/ρg)</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3 h-0.5 bg-rose-500 inline-block"></span>
+                            <span class="text-slate-300">Sumbu Datum (Δz = 0)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel Grafik Hubungan Diameter vs Kecepatan & Tekanan -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                        <h2 class="text-sm font-bold text-white">Kurva Karakteristik Aliran Terhadap Perubahan Diameter Pipa 2 (d₂)</h2>
+                        <p class="text-xs text-slate-400">Titik bercahaya menunjukkan posisi parameter simulasi aktif saat ini (Debit Q konstan)</p>
+                    </div>
+                    <div class="flex items-center gap-4 text-xs">
+                        <span class="flex items-center gap-1.5 text-sky-400 font-medium">
+                            <span class="w-3 h-1 bg-sky-400 rounded-full"></span> Kecepatan v₂ (m/s)
+                        </span>
+                        <span class="flex items-center gap-1.5 text-rose-400 font-medium">
+                            <span class="w-3 h-1 bg-rose-400 rounded-full"></span> Tekanan P₂ (kPa)
+                        </span>
+                    </div>
+                </div>
+                <div class="w-full h-[210px] relative">
+                    <canvas id="chart-canvas" class="w-full h-full rounded-xl bg-slate-950/60 border border-slate-800/80"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Kolom Kanan: Kontrol Parameter & Hasil Perhitungan Matematis (4 Kolom di Desktop) -->
+        <div class="lg:col-span-4 flex flex-col gap-4">
+
+            <!-- Status / Indikator Rekomendasi Teknik Mesin -->
+            <div id="status-banner" class="rounded-2xl p-3.5 border bg-emerald-950/40 border-emerald-500/40 transition-colors">
+                <div class="flex items-start gap-3">
+                    <div id="status-icon-box" class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 id="status-title" class="text-xs font-bold uppercase tracking-wider text-emerald-400">
+                            Status Sistem: Aliran Stabil & Aman
+                        </h3>
+                        <p id="status-desc" class="text-xs text-slate-300 mt-1 leading-relaxed">
+                            Pengecilan 10 cm ke 5 cm menaikkan kecepatan 4× lipat (8,00 m/s) dengan penurunan tekanan ΔP = -30,00 kPa. Tekanan P₂ (120 kPa) masih jauh di atas ambang kavitasi.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel Kontrol Slider Parameter -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+                    <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                        <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                        </svg>
+                        Kontrol Parameter Sistem
+                    </h2>
+                    <span class="text-[11px] text-slate-400 font-mono-tech">ρ = 1.000 kg/m³</span>
+                </div>
+
+                <!-- Slider d1 -->
+                <div>
+                    <div class="flex justify-between text-xs mb-1.5">
+                        <label for="slider-d1" class="text-slate-300 font-medium">Diameter Pipa 1 (d₁)</label>
+                        <span id="val-d1" class="font-mono-tech font-bold text-sky-400">10.0 cm (0.10 m)</span>
+                    </div>
+                    <input type="range" id="slider-d1" min="6" max="15" step="0.5" value="10" class="w-full">
+                    <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                        <span>6 cm</span>
+                        <span>Default: 10 cm</span>
+                        <span>15 cm</span>
+                    </div>
+                </div>
+
+                <!-- Slider d2 -->
+                <div>
+                    <div class="flex justify-between text-xs mb-1.5">
+                        <label for="slider-d2" class="text-slate-300 font-medium">Diameter Pipa 2 (d₂)</label>
+                        <span id="val-d2" class="font-mono-tech font-bold text-amber-400">5.0 cm (0.05 m)</span>
+                    </div>
+                    <input type="range" id="slider-d2" min="3" max="10" step="0.5" value="5" class="w-full">
+                    <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                        <span>3 cm (Ekstrem)</span>
+                        <span>Default: 5 cm</span>
+                        <span>10 cm</span>
+                    </div>
+                </div>
+
+                <!-- Slider v1 -->
+                <div>
+                    <div class="flex justify-between text-xs mb-1.5">
+                        <label for="slider-v1" class="text-slate-300 font-medium">Kecepatan Masuk (v₁)</label>
+                        <span id="val-v1" class="font-mono-tech font-bold text-sky-400">2.0 m/s</span>
+                    </div>
+                    <input type="range" id="slider-v1" min="0.5" max="5.0" step="0.1" value="2.0" class="w-full">
+                    <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                        <span>0.5 m/s</span>
+                        <span>Default: 2.0 m/s</span>
+                        <span>5.0 m/s</span>
+                    </div>
+                </div>
+
+                <!-- Slider P1 -->
+                <div>
+                    <div class="flex justify-between text-xs mb-1.5">
+                        <label for="slider-p1" class="text-slate-300 font-medium">Tekanan Masuk Acuan (P₁)</label>
+                        <span id="val-p1" class="font-mono-tech font-bold text-emerald-400">150 kPa</span>
+                    </div>
+                    <input type="range" id="slider-p1" min="50" max="300" step="5" value="150" class="w-full">
+                    <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                        <span>50 kPa</span>
+                        <span>Default: 150 kPa</span>
+                        <span>300 kPa</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel Hasil Perhitungan Matematis Real-Time -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl space-y-3">
+                <div class="border-b border-slate-800 pb-2.5">
+                    <h2 class="text-sm font-bold text-white">Hasil Perhitungan Fisika (Real-Time)</h2>
+                    <p class="text-[11px] text-slate-400">Sesuai persamaan pada Bab 7 Laporan Kelompok Pipa 1</p>
+                </div>
+
+                <!-- Grid Kartu Angka Utama -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
+                        <div class="text-[11px] text-slate-400">Kecepatan Pipa 2 (v₂)</div>
+                        <div id="res-v2" class="text-base sm:text-lg font-mono-tech font-bold text-amber-400 mt-0.5">8.00 m/s</div>
+                        <div class="text-[10px] text-slate-500 mt-0.5">v₂ = v₁ · (d₁/d₂)²</div>
+                    </div>
+
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
+                        <div class="text-[11px] text-slate-400">Tekanan Pipa 2 (P₂)</div>
+                        <div id="res-p2" class="text-base sm:text-lg font-mono-tech font-bold text-sky-400 mt-0.5">120.00 kPa</div>
+                        <div class="text-[10px] text-slate-500 mt-0.5">P₂ = P₁ + ΔP</div>
+                    </div>
+
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
+                        <div class="text-[11px] text-slate-400">Perubahan Tekanan (ΔP)</div>
+                        <div id="res-dp" class="text-sm font-mono-tech font-bold text-rose-400 mt-0.5">-30.00 kPa</div>
+                        <div class="text-[10px] text-slate-500 mt-0.5">½ρ(v₁² − v₂²)</div>
+                    </div>
+
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5">
+                        <div class="text-[11px] text-slate-400">Debit Aliran (Q)</div>
+                        <div id="res-q" class="text-sm font-mono-tech font-bold text-emerald-400 mt-0.5">0.01571 m³/s</div>
+                        <div class="text-[10px] text-slate-500 mt-0.5">15.71 Liter/detik</div>
+                    </div>
+                </div>
+
+                <!-- Rincian Luas Penampang & Rasio -->
+                <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3 text-xs space-y-1.5 font-mono-tech">
+                    <div class="flex justify-between">
+                        <span class="text-slate-400 font-sans">Luas Penampang A₁:</span>
+                        <span id="res-a1" class="text-slate-200">7.854 × 10⁻³ m²</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400 font-sans">Luas Penampang A₂:</span>
+                        <span id="res-a2" class="text-slate-200">1.964 × 10⁻³ m²</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-400 font-sans">Rasio Percepatan (v₂/v₁):</span>
+                        <span id="res-ratio" class="text-amber-300 font-bold">4.00× lipat</span>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800/80 bg-slate-950 py-3 px-4 text-center text-xs text-slate-500">
+        Dosen Pengampu: <span class="text-slate-300 font-medium">Dr. Siti Sailah, SSi, MT</span> • Anggota: Muhammad Hanif, Aristio Lucas Situmorang, Janson Hamonagan Hutagalung • UNSRI 2026/2027
+    </footer>
+
+    <script>
+        /**
+         * ============================================================================
+         * SIMULASI 3D ALIRAN FLUIDA PIPA VENTURI / REDUCER (THREE.JS + FISIKA BERNOULLI)
+         * Kelompok Pipa 1 - Teknik Mesin Universitas Sriwijaya
+         * ============================================================================
+         */
+
+        // 1. State Fisika Simulasi
+        const state = {
+            d1_cm: 10.0,     // Diameter pipa 1 (cm)
+            d2_cm: 5.0,      // Diameter pipa 2 (cm)
+            v1: 2.0,         // Kecepatan aliran masuk (m/s)
+            P1_kpa: 150.0,   // Tekanan masuk acuan (kPa)
+            rho: 1000,       // Massa jenis air (kg/m^3)
+            g: 9.81,         // Gravitasi (m/s^2)
+            // Hasil terhitung
+            A1: 0,
+            A2: 0,
+            Q: 0,
+            v2: 0,
+            dP_kpa: 0,
+            P2_kpa: 0,
+            // Kontrol animasi
+            isFlowing: true,
+            autoRotate: false
+        };
+
+        // 2. Kalkulasi Fisika Kontinuitas & Bernoulli
+        function calculatePhysics() {
+            const d1 = state.d1_cm / 100; // konversi cm ke meter
+            const d2 = state.d2_cm / 100;
+
+            // Luas penampang lingkaran: A = 1/4 * pi * d^2
+            state.A1 = 0.25 * Math.PI * d1 * d1;
+            state.A2 = 0.25 * Math.PI * d2 * d2;
+
+            // Debit aliran: Q = A1 * v1
+            state.Q = state.A1 * state.v1;
+
+            // Persamaan Kontinuitas: v2 = v1 * (d1 / d2)^2
+            state.v2 = state.v1 * Math.pow(d1 / d2, 2);
+
+            // Persamaan Bernoulli (horizontal, dz = 0): dP = P2 - P1 = 0.5 * rho * (v1^2 - v2^2)
+            const dP_pa = 0.5 * state.rho * (Math.pow(state.v1, 2) - Math.pow(state.v2, 2));
+            state.dP_kpa = dP_pa / 1000;
+
+            // Tekanan pada Pipa 2
+            state.P2_kpa = state.P1_kpa + state.dP_kpa;
+        }
+
+        // 3. Inisialisasi Scene Three.js
+        const canvasWrapper = document.getElementById('canvas-wrapper');
+        const canvas = document.getElementById('three-canvas');
+
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x090e1a, 0.022);
+
+        const camera = new THREE.PerspectiveCamera(42, canvasWrapper.clientWidth / canvasWrapper.clientHeight, 0.1, 100);
+        camera.position.set(0, 4.2, 13.5);
+
+        const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+        renderer.setSize(canvasWrapper.clientWidth, canvasWrapper.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+
+        // OrbitControls untuk interaksi rotasi, zoom, dan pan
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.minDistance = 5;
+        controls.maxDistance = 28;
+        controls.target.set(0, 1.0, 0);
+
+        // Pencahayaan Studio Teknik
+        const ambientLight = new THREE.AmbientLight(0x94a3b8, 0.9);
+        scene.add(ambientLight);
+
+        const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.2);
+        dirLight1.position.set(8, 15, 10);
+        scene.add(dirLight1);
+
+        const dirLight2 = new THREE.DirectionalLight(0x38bdf8, 0.7);
+        dirLight2.position.set(-10, -5, -8);
+        scene.add(dirLight2);
+
+        // Grid Lantai Referensi
+        const gridHelper = new THREE.GridHelper(26, 26, 0x1e293b, 0x111827);
+        gridHelper.position.y = -2.4;
+        scene.add(gridHelper);
+
+        // Group Utama untuk Perakitan Pipa 3D
+        const pipeAssembly = new THREE.Group();
+        scene.add(pipeAssembly);
+
+        // Konstanta Geometri Visual Pipa (dalam unit Three.js)
+        const L1 = 4.2;       // Panjang Pipa 1 (kiri: x = -5.4 s/d -1.2)
+        const L_RED = 2.4;    // Panjang Reducer (tengah: x = -1.2 s/d +1.2)
+        const L2 = 4.2;       // Panjang Pipa 2 (kanan: x = +1.2 s/d +5.4)
+        const X_START = -5.4;
+        const X_RED_START = -1.2;
+        const X_RED_END = 1.2;
+        const X_END = 5.4;
+        const SCALE_R = 0.14; // Skala konversi cm diameter ke radius visual 3D
+
+        // Material Kaca / Akrilik Transparan untuk Pipa
+        const glassPipeMat = new THREE.MeshPhysicalMaterial({
+            color: 0xa5f3fc,
+            transparent: true,
+            opacity: 0.24,
+            roughness: 0.15,
+            metalness: 0.05,
+            side: THREE.DoubleSide,
+            depthWrite: false
+        });
+
+        // Material Flange / Cincin Sambungan Teknik
+        const flangeMat = new THREE.MeshStandardMaterial({
+            color: 0x334155,
+            metalness: 0.7,
+            roughness: 0.3
+        });
+
+        // Material Kolom Air Piezometer
+        const waterColumnMat = new THREE.MeshStandardMaterial({
+            color: 0x0ea5e9,
+            emissive: 0x0284c7,
+            emissiveIntensity: 0.35,
+            transparent: true,
+            opacity: 0.85,
+            roughness: 0.2
+        });
+
+        const waterColumnWarnMat = new THREE.MeshStandardMaterial({
+            color: 0xf43f5e,
+            emissive: 0xe11d48,
+            emissiveIntensity: 0.45,
+            transparent: true,
+            opacity: 0.85,
+            roughness: 0.2
+        });
+
+        // Referensi Mesh Dinamis agar bisa di-update saat slider digeser
+        let pipe1Mesh, reducerMesh, pipe2Mesh;
+        let flange1Left, flange1Right, flange2Left, flange2Right;
+        let piezoTube1, piezoTube2, piezoWater1, piezoWater2;
+        let datumLine, arrowV1, arrowV2;
+
+        // 4. Fungsi Membangun / Memperbarui Geometri Pipa & Piezometer
+        function buildPipeGeometry() {
+            // Hapus mesh lama jika ada
+            while (pipeAssembly.children.length > 0) {
+                const obj = pipeAssembly.children[0];
+                if (obj.geometry) obj.geometry.dispose();
+                pipeAssembly.remove(obj);
+            }
+
+            const r1 = state.d1_cm * SCALE_R;
+            const r2 = state.d2_cm * SCALE_R;
+
+            // --- A. PIPA 1 (KIRI) ---
+            const geo1 = new THREE.CylinderGeometry(r1, r1, L1, 40, 1, true);
+            geo1.rotateZ(Math.PI / 2);
+            pipe1Mesh = new THREE.Mesh(geo1, glassPipeMat);
+            pipe1Mesh.position.set(X_START + L1 / 2, 0, 0);
+            pipeAssembly.add(pipe1Mesh);
+
+            // --- B. REDUCER KERUCUT (TENGAH) ---
+            // CylinderGeometry(radiusTop, radiusBottom, height): setelah rotateZ(PI/2), top ada di kiri (-X), bottom di kanan (+X)
+            const geoRed = new THREE.CylinderGeometry(r1, r2, L_RED, 40, 1, true);
+            geoRed.rotateZ(Math.PI / 2);
+            reducerMesh = new THREE.Mesh(geoRed, glassPipeMat);
+            reducerMesh.position.set(0, 0, 0);
+            pipeAssembly.add(reducerMesh);
+
+            // --- C. PIPA 2 (KANAN) ---
+            const geo2 = new THREE.CylinderGeometry(r2, r2, L2, 40, 1, true);
+            geo2.rotateZ(Math.PI / 2);
+            pipe2Mesh = new THREE.Mesh(geo2, glassPipeMat);
+            pipe2Mesh.position.set(X_RED_END + L2 / 2, 0, 0);
+            pipeAssembly.add(pipe2Mesh);
+
+            // --- D. FLANGE / CINCIN SAMBUNGAN ---
+            const createFlange = (radius, xPos) => {
+                const fGeo = new THREE.TorusGeometry(radius, 0.06, 12, 40);
+                fGeo.rotateY(Math.PI / 2);
+                const fMesh = new THREE.Mesh(fGeo, flangeMat);
+                fMesh.position.set(xPos, 0, 0);
+                pipeAssembly.add(fMesh);
+                return fMesh;
+            };
+            flange1Left = createFlange(r1, X_START);
+            flange1Right = createFlange(r1, X_RED_START);
+            flange2Left = createFlange(r2, X_RED_END);
+            flange2Right = createFlange(r2, X_END);
+
+            // --- E. GARIS SUMBU DATUM HORIZONTAL (Δz = 0 m) ---
+            const datumPoints = [
+                new THREE.Vector3(X_START - 0.8, 0, 0),
+                new THREE.Vector3(X_END + 0.8, 0, 0)
+            ];
+            const datumGeo = new THREE.BufferGeometry().setFromPoints(datumPoints);
+            const datumMat = new THREE.LineDashedMaterial({
+                color: 0xf43f5e,
+                dashSize: 0.25,
+                gapSize: 0.15
+            });
+            datumLine = new THREE.Line(datumGeo, datumMat);
+            datumLine.computeLineDistances();
+            pipeAssembly.add(datumLine);
+
+            // --- F. TABUNG PIEZOMETER VERTIKAL (PENGUKUR TEKANAN STATIS P1 & P2) ---
+            const piezoHeight = 4.6;
+            const piezoRadius = 0.16;
+
+            // Posisi X masing-masing piezometer di tengah Pipa 1 dan Pipa 2
+            const xPiezo1 = X_START + L1 / 2;
+            const xPiezo2 = X_RED_END + L2 / 2;
+
+            // Tabung Kaca Piezometer 1
+            const pTube1Geo = new THREE.CylinderGeometry(piezoRadius, piezoRadius, piezoHeight, 24, 1, true);
+            piezoTube1 = new THREE.Mesh(pTube1Geo, glassPipeMat);
+            piezoTube1.position.set(xPiezo1, r1 + piezoHeight / 2, 0);
+            pipeAssembly.add(piezoTube1);
+
+            // Cincin dudukan piezometer 1
+            const collar1 = new THREE.Mesh(new THREE.CylinderGeometry(piezoRadius + 0.04, piezoRadius + 0.04, 0.12, 24), flangeMat);
+            collar1.position.set(xPiezo1, r1 + 0.04, 0);
+            pipeAssembly.add(collar1);
+
+            // Tabung Kaca Piezometer 2
+            const pTube2Geo = new THREE.CylinderGeometry(piezoRadius, piezoRadius, piezoHeight, 24, 1, true);
+            piezoTube2 = new THREE.Mesh(pTube2Geo, glassPipeMat);
+            piezoTube2.position.set(xPiezo2, r2 + piezoHeight / 2, 0);
+            pipeAssembly.add(piezoTube2);
+
+            // Cincin dudukan piezometer 2
+            const collar2 = new THREE.Mesh(new THREE.CylinderGeometry(piezoRadius + 0.04, piezoRadius + 0.04, 0.12, 24), flangeMat);
+            collar2.position.set(xPiezo2, r2 + 0.04, 0);
+            pipeAssembly.add(collar2);
+
+            // --- G. KOLOM AIR DI DALAM PIEZOMETER (TINGGI DINAMIS SESUAI P1 & P2) ---
+            // Skala visual tinggi tekan: 300 kPa -> ~4.2 unit
+            const h1Visual = Math.max(0.15, Math.min(piezoHeight - 0.1, (state.P1_kpa / 300) * 4.1));
+            const h2Visual = Math.max(0.05, Math.min(piezoHeight - 0.1, (Math.max(0, state.P2_kpa) / 300) * 4.1));
+
+            const wCol1Geo = new THREE.CylinderGeometry(piezoRadius * 0.85, piezoRadius * 0.85, h1Visual, 20);
+            piezoWater1 = new THREE.Mesh(wCol1Geo, waterColumnMat);
+            piezoWater1.position.set(xPiezo1, r1 + h1Visual / 2, 0);
+            pipeAssembly.add(piezoWater1);
+
+            const wCol2Geo = new THREE.CylinderGeometry(piezoRadius * 0.85, piezoRadius * 0.85, h2Visual, 20);
+            const isCavitationRisk = state.P2_kpa <= 10;
+            piezoWater2 = new THREE.Mesh(wCol2Geo, isCavitationRisk ? waterColumnWarnMat : waterColumnMat);
+            piezoWater2.position.set(xPiezo2, r2 + h2Visual / 2, 0);
+            pipeAssembly.add(piezoWater2);
+
+            // --- H. VEKTOR PANAH KECEPATAN DI DALAM PIPA ---
+            const lenArrow1 = Math.min(2.2, Math.max(0.6, state.v1 * 0.35));
+            arrowV1 = new THREE.ArrowHelper(
+                new THREE.Vector3(1, 0, 0),
+                new THREE.Vector3(xPiezo1 - lenArrow1 / 2, -r1 * 0.35, 0),
+                lenArrow1,
+                0x38bdf8,
+                0.28,
+                0.18
+            );
+            pipeAssembly.add(arrowV1);
+
+            const lenArrow2 = Math.min(3.0, Math.max(0.7, Math.sqrt(state.v2) * 0.55));
+            arrowV2 = new THREE.ArrowHelper(
+                new THREE.Vector3(1, 0, 0),
+                new THREE.Vector3(xPiezo2 - lenArrow2 / 2, -r2 * 0.35, 0),
+                lenArrow2,
+                0xfbbf24,
+                0.32,
+                0.20
+            );
+            pipeAssembly.add(arrowV2);
+        }
+
+        // 5. Sistem Partikel Fluida (Memvisualisasikan Kontinuitas: Lambat di Pipa 1, Cepat di Pipa 2)
+        const PARTICLE_COUNT = 340;
+        const particlesData = [];
+        const particleGeo = new THREE.SphereGeometry(0.068, 10, 10);
+        const normalParticleMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+        const fastParticleMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
+        const cavitationParticleMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+
+        const particleGroup = new THREE.Group();
+        scene.add(particleGroup);
+
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+            const mesh = new THREE.Mesh(particleGeo, normalParticleMat);
+            // Koordinat ter-normalisasi di dalam penampang pipa: radialRatio (0..0.85), angle (0..2PI)
+            const radialRatio = Math.sqrt(Math.random()) * 0.82;
+            const angle = Math.random() * Math.PI * 2;
+            const x = X_START + Math.random() * (X_END - X_START);
+
+            particlesData.push({
+                mesh: mesh,
+                x: x,
+                radialRatio: radialRatio,
+                angle: angle
+            });
+            particleGroup.add(mesh);
+        }
+
+        function updateParticles(dt) {
+            const r1 = state.d1_cm * SCALE_R;
+            const r2 = state.d2_cm * SCALE_R;
+            const isCavitation = state.P2_kpa <= 10;
+
+            // Faktor kecepatan visual agar enak dilihat mata namun tetap proporsional akurat
+            const visualSpeedScale = 0.75;
+
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                const p = particlesData[i];
+
+                // Tentukan radius lokal pipa pada posisi X partikel saat ini
+                let localRadius = r1;
+                if (p.x < X_RED_START) {
+                    localRadius = r1;
+                } else if (p.x >= X_RED_START && p.x <= X_RED_END) {
+                    const t = (p.x - X_RED_START) / L_RED;
+                    localRadius = r1 + (r2 - r1) * t;
+                } else {
+                    localRadius = r2;
+                }
+
+                // Berdasarkan Persamaan Kontinuitas: v(x) = v1 * (r1 / localRadius)^2
+                const localVelocity = state.v1 * Math.pow(r1 / localRadius, 2);
+
+                if (state.isFlowing) {
+                    // Batasi langkah dt maksimum agar tidak lompat saat pindah tab
+                    const step = Math.min(localVelocity * visualSpeedScale * dt, 0.45);
+                    p.x += step;
+
+                    // Jika keluar dari ujung kanan Pipa 2, muncul kembali di ujung kiri Pipa 1
+                    if (p.x > X_END) {
+                        p.x = X_START + (p.x - X_END);
+                        p.radialRatio = Math.sqrt(Math.random()) * 0.82;
+                        p.angle = Math.random() * Math.PI * 2;
+                    }
+                }
+
+                // Posisi Y & Z menyempit mengikuti kontur dinding pipa & reducer
+                const currentR = p.radialRatio * localRadius;
+                p.mesh.position.set(
+                    p.x,
+                    Math.cos(p.angle) * currentR,
+                    Math.sin(p.angle) * currentR
+                );
+
+                // Ubah warna partikel saat masuk zona cepat / zona risiko kavitasi
+                if (p.x > X_RED_END) {
+                    p.mesh.material = isCavitation ? cavitationParticleMat : fastParticleMat;
+                } else {
+                    p.mesh.material = normalParticleMat;
+                }
+            }
+        }
+
+        // 6. Proyeksi Label HUD 3D ke Layar 2D
+        const labelPipe1 = document.getElementById('label-pipe1');
+        const labelReducer = document.getElementById('label-reducer');
+        const labelPipe2 = document.getElementById('label-pipe2');
+
+        function updateFloatingLabels() {
+            const r1 = state.d1_cm * SCALE_R;
+            const r2 = state.d2_cm * SCALE_R;
+
+            const projectToScreen = (vec3, element) => {
+                const v = vec3.clone().project(camera);
+                // Sembunyikan jika di belakang kamera
+                if (v.z > 1) {
+                    element.style.opacity = '0';
+                    return;
+                }
+                const x = (v.x * 0.5 + 0.5) * canvasWrapper.clientWidth;
+                const y = (-(v.y * 0.5) + 0.5) * canvasWrapper.clientHeight;
+                element.style.opacity = '1';
+                element.style.left = `${x}px`;
+                element.style.top = `${y}px`;
+            };
+
+            projectToScreen(new THREE.Vector3(X_START + L1 / 2, -r1 - 0.85, 0), labelPipe1);
+            projectToScreen(new THREE.Vector3(0, -Math.max(r1, r2) - 0.75, 0), labelReducer);
+            projectToScreen(new THREE.Vector3(X_RED_END + L2 / 2, -r2 - 0.85, 0), labelPipe2);
+        }
+
+        // 7. Grafik 2D Kurva Variasi Diameter (Canvas)
+        const chartCanvas = document.getElementById('chart-canvas');
+        const ctx = chartCanvas.getContext('2d');
+
+        function drawComparisonChart() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const rect = chartCanvas.getBoundingClientRect();
+            chartCanvas.width = rect.width * dpr;
+            chartCanvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+
+            const W = rect.width;
+            const H = rect.height;
+            ctx.clearRect(0, 0, W, H);
+
+            const padLeft = 46;
+            const padRight = 48;
+            const padTop = 20;
+            const padBottom = 30;
+            const plotW = W - padLeft - padRight;
+            const plotH = H - padTop - padBottom;
+
+            // Variasi diameter d2 dari 10 cm sampai 3 cm
+            const diameters = [10, 9, 8, 7, 6, 5, 4, 3];
+            const d1_m = state.d1_cm / 100;
+            const points = diameters.map(d_cm => {
+                const d_m = d_cm / 100;
+                const v2 = state.v1 * Math.pow(d1_m / d_m, 2);
+                const dP_kpa = (0.5 * state.rho * (Math.pow(state.v1, 2) - Math.pow(v2, 2))) / 1000;
+                const p2 = state.P1_kpa + dP_kpa;
+                return { d_cm, v2, p2 };
+            });
+
+            const maxV = Math.max(25, ...points.map(p => p.v2)) * 1.1;
+            const minP = Math.min(-100, ...points.map(p => p.p2)) * 1.1;
+            const maxP = Math.max(180, state.P1_kpa * 1.15);
+
+            // Grid Horizontal
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 4; i++) {
+                const y = padTop + (plotH / 4) * i;
+                ctx.beginPath();
+                ctx.moveTo(padLeft, y);
+                ctx.lineTo(padLeft + plotW, y);
+                ctx.stroke();
+
+                // Label Sumbu Kiri (Kecepatan v2)
+                const vVal = maxV * (1 - i / 4);
+                ctx.fillStyle = '#38bdf8';
+                ctx.font = '10px JetBrains Mono, monospace';
+                ctx.textAlign = 'right';
+                ctx.fillText(vVal.toFixed(0), padLeft - 6, y + 3);
+
+                // Label Sumbu Kanan (Tekanan P2)
+                const pVal = maxP - ((maxP - minP) * (i / 4));
+                ctx.fillStyle = '#fb7185';
+                ctx.textAlign = 'left';
+                ctx.fillText(pVal.toFixed(0), padLeft + plotW + 6, y + 3);
+            }
+
+            // Label Sumbu X (Diameter d2)
+            diameters.forEach((d, idx) => {
+                const x = padLeft + (idx / (diameters.length - 1)) * plotW;
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '10px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(`${d}cm`, x, H - 10);
+            });
+
+            // Helper konversi koordinat
+            const getX = (d_cm) => padLeft + ((10 - d_cm) / 7) * plotW;
+            const getYV = (v) => padTop + plotH - (v / maxV) * plotH;
+            const getYP = (p) => padTop + ((maxP - p) / (maxP - minP)) * plotH;
+
+            // Garis nol tekanan (0 kPa) jika masuk rentang
+            if (minP < 0 && maxP > 0) {
+                const yZero = getYP(0);
+                ctx.save();
+                ctx.setLineDash([4, 4]);
+                ctx.strokeStyle = '#475569';
+                ctx.beginPath();
+                ctx.moveTo(padLeft, yZero);
+                ctx.lineTo(padLeft + plotW, yZero);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Gambar Kurva Kecepatan v2 (Biru)
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            points.forEach((pt, idx) => {
+                const x = padLeft + (idx / (points.length - 1)) * plotW;
+                const y = getYV(pt.v2);
+                if (idx === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+
+            // Gambar Kurva Tekanan P2 (Merah Muda / Rose)
+            ctx.strokeStyle = '#fb7185';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            points.forEach((pt, idx) => {
+                const x = padLeft + (idx / (points.length - 1)) * plotW;
+                const y = getYP(pt.p2);
+                if (idx === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+
+            // Sorot Posisi Parameter Aktif saat ini (jika d2 berada di antara 3..10 cm)
+            if (state.d2_cm >= 3 && state.d2_cm <= 10) {
+                const activeX = getX(state.d2_cm);
+                const activeYV = getYV(state.v2);
+                const activeYP = getYP(state.P2_kpa);
+
+                // Garis vertikal indikator
+                ctx.save();
+                ctx.setLineDash([3, 3]);
+                ctx.strokeStyle = '#fbbf24';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(activeX, padTop);
+                ctx.lineTo(activeX, padTop + plotH);
+                ctx.stroke();
+                ctx.restore();
+
+                // Titik V2 aktif
+                ctx.fillStyle = '#38bdf8';
+                ctx.beginPath();
+                ctx.arc(activeX, activeYV, 5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                // Titik P2 aktif
+                ctx.fillStyle = '#fb7185';
+                ctx.beginPath();
+                ctx.arc(activeX, activeYP, 5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            }
+        }
+
+        // 8. Sinkronisasi UI Teks & Banner Status
+        function updateUI() {
+            calculatePhysics();
+            buildPipeGeometry();
+            drawComparisonChart();
+
+            // Update label nilai slider
+            document.getElementById('val-d1').textContent = `${state.d1_cm.toFixed(1)} cm (${(state.d1_cm / 100).toFixed(2)} m)`;
+            document.getElementById('val-d2').textContent = `${state.d2_cm.toFixed(1)} cm (${(state.d2_cm / 100).toFixed(2)} m)`;
+            document.getElementById('val-v1').textContent = `${state.v1.toFixed(1)} m/s`;
+            document.getElementById('val-p1').textContent = `${state.P1_kpa.toFixed(0)} kPa`;
+
+            // Update HUD mengambang di 3D
+            document.getElementById('hud-p1-val').textContent = `d₁=${state.d1_cm.toFixed(1)}cm | v₁=${state.v1.toFixed(1)}m/s`;
+            document.getElementById('hud-press1-val').textContent = `P₁ = ${state.P1_kpa.toFixed(1)} kPa`;
+            document.getElementById('hud-p2-val').textContent = `d₂=${state.d2_cm.toFixed(1)}cm | v₂=${state.v2.toFixed(2)}m/s`;
+            document.getElementById('hud-press2-val').textContent = `P₂ = ${state.P2_kpa.toFixed(1)} kPa`;
+
+            // Update Kartu Perhitungan Matematis
+            document.getElementById('res-v2').textContent = `${state.v2.toFixed(2)} m/s`;
+            document.getElementById('res-p2').textContent = `${state.P2_kpa.toFixed(2)} kPa`;
+            document.getElementById('res-dp').textContent = `${state.dP_kpa >= 0 ? '+' : ''}${state.dP_kpa.toFixed(2)} kPa`;
+            document.getElementById('res-q').textContent = `${state.Q.toFixed(5)} m³/s`;
+
+            document.getElementById('res-a1').textContent = `${(state.A1 * 1000).toFixed(3)} × 10⁻³ m²`;
+            document.getElementById('res-a2').textContent = `${(state.A2 * 1000).toFixed(3)} × 10⁻³ m²`;
+            document.getElementById('res-ratio').textContent = `${(state.v2 / state.v1).toFixed(2)}× lipat`;
+
+            // Update Banner Status Rekomendasi Teknik Mesin
+            const banner = document.getElementById('status-banner');
+            const iconBox = document.getElementById('status-icon-box');
+            const title = document.getElementById('status-title');
+            const desc = document.getElementById('status-desc');
+
+            if (state.P2_kpa <= 0) {
+                // Risiko Kavitasi / Vakum Ekstrem
+                banner.className = 'rounded-2xl p-3.5 border bg-rose-950/50 border-rose-500/60 transition-colors';
+                iconBox.className = 'w-8 h-8 rounded-lg bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0 mt-0.5';
+                title.className = 'text-xs font-bold uppercase tracking-wider text-rose-400';
+                title.textContent = 'Peringatan Kritis: Risiko Kavitasi & Vakum!';
+                desc.textContent = `Tekanan P₂ turun ke ${state.P2_kpa.toFixed(2)} kPa (di bawah tekanan atmosfer) akibat kecepatan melonjak ke ${state.v2.toFixed(2)} m/s. Gelembung uap dapat terbentuk dan merusak pipa/impeler pompa.`;
+            } else if (state.v2 > 10 || state.P2_kpa < 40) {
+                // Kecepatan Tinggi / Kurang Efisien untuk Distribusi
+                banner.className = 'rounded-2xl p-3.5 border bg-amber-950/40 border-amber-500/50 transition-colors';
+                iconBox.className = 'w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 mt-0.5';
+                title.className = 'text-xs font-bold uppercase tracking-wider text-amber-400';
+                title.textContent = 'Perhatian: Kecepatan Tinggi (Efek Nozzle)';
+                desc.textContent = `Kecepatan mencapai ${state.v2.toFixed(2)} m/s dengan penurunan tekanan ${state.dP_kpa.toFixed(2)} kPa. Cocok untuk aplikasi nozzle penyemprot, namun kurang efisien untuk pipa distribusi utama.`;
+            } else {
+                // Kondisi Aman & Efisien
+                banner.className = 'rounded-2xl p-3.5 border bg-emerald-950/40 border-emerald-500/40 transition-colors';
+                iconBox.className = 'w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5';
+                title.className = 'text-xs font-bold uppercase tracking-wider text-emerald-400';
+                title.textContent = 'Status Sistem: Aliran Stabil & Aman';
+                desc.textContent = `Kecepatan keluar ${state.v2.toFixed(2)} m/s (${(state.v2/state.v1).toFixed(2)}× dari v₁) dengan perubahan tekanan ΔP = ${state.dP_kpa.toFixed(2)} kPa. Tekanan P₂ (${state.P2_kpa.toFixed(1)} kPa) berada pada batas aman.`;
+            }
+        }
+
+        // 9. Event Listeners Kontrol Slider & Tombol
+        document.getElementById('slider-d1').addEventListener('input', (e) => {
+            state.d1_cm = parseFloat(e.target.value);
+            updateUI();
+        });
+
+        document.getElementById('slider-d2').addEventListener('input', (e) => {
+            state.d2_cm = parseFloat(e.target.value);
+            updateUI();
+        });
+
+        document.getElementById('slider-v1').addEventListener('input', (e) => {
+            state.v1 = parseFloat(e.target.value);
+            updateUI();
+        });
+
+        document.getElementById('slider-p1').addEventListener('input', (e) => {
+            state.P1_kpa = parseFloat(e.target.value);
+            updateUI();
+        });
+
+        // Tombol Reset ke Data Simulasi Laporan
+        document.getElementById('btn-preset-default').addEventListener('click', () => {
+            state.d1_cm = 10.0;
+            state.d2_cm = 5.0;
+            state.v1 = 2.0;
+            state.P1_kpa = 150.0;
+
+            document.getElementById('slider-d1').value = 10.0;
+            document.getElementById('slider-d2').value = 5.0;
+            document.getElementById('slider-v1').value = 2.0;
+            document.getElementById('slider-p1').value = 150.0;
+
+            updateUI();
+        });
+
+        // Tombol Play / Pause Aliran
+        document.getElementById('btn-toggle-flow').addEventListener('click', () => {
+            state.isFlowing = !state.isFlowing;
+            const dot = document.getElementById('flow-status-dot');
+            const text = document.getElementById('flow-btn-text');
+            if (state.isFlowing) {
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+                text.textContent = 'Pause Aliran';
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+                text.textContent = 'Lanjut Aliran';
+            }
+        });
+
+        // Tombol Preset Kamera
+        document.getElementById('cam-iso').addEventListener('click', () => {
+            controls.autoRotate = false;
+            updateAutoRotateBtn();
+            camera.position.set(0, 4.2, 13.5);
+            controls.target.set(0, 1.0, 0);
+            controls.update();
+        });
+
+        document.getElementById('cam-side').addEventListener('click', () => {
+            controls.autoRotate = false;
+            updateAutoRotateBtn();
+            camera.position.set(0, 1.2, 14.5);
+            controls.target.set(0, 1.2, 0);
+            controls.update();
+        });
+
+        document.getElementById('cam-top').addEventListener('click', () => {
+            controls.autoRotate = false;
+            updateAutoRotateBtn();
+            camera.position.set(0, 15.0, 0.1);
+            controls.target.set(0, 0, 0);
+            controls.update();
+        });
+
+        function updateAutoRotateBtn() {
+            const btn = document.getElementById('cam-autorotate');
+            btn.textContent = `Putar Otomatis: ${controls.autoRotate ? 'On' : 'Off'}`;
+            btn.classList.toggle('text-sky-300', controls.autoRotate);
+            btn.classList.toggle('border-sky-500/50', controls.autoRotate);
+        }
+
+        document.getElementById('cam-autorotate').addEventListener('click', () => {
+            controls.autoRotate = !controls.autoRotate;
+            controls.autoRotateSpeed = 1.5;
+            updateAutoRotateBtn();
+        });
+
+        // Responsif Resize Window
+        window.addEventListener('resize', () => {
+            if (!canvasWrapper) return;
+            const w = canvasWrapper.clientWidth;
+            const h = canvasWrapper.clientHeight;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+            drawComparisonChart();
+        });
+
+        // 10. Loop Animasi Utama
+        let lastTime = performance.now();
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = (now - lastTime) / 1000;
+            lastTime = now;
+
+            updateParticles(dt);
+            controls.update();
+            updateFloatingLabels();
+            renderer.render(scene, camera);
+        }
+
+        // Jalankan saat halaman selesai dimuat
+        window.onload = function () {
+            updateUI();
+            lastTime = performance.now();
+            animate(lastTime);
+        };
+    </script>
+</body>
+</html>
